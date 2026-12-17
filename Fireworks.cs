@@ -9,7 +9,7 @@ using System.Windows.Threading;
 
 // A short-lived, non-activating window owned by Orca. All coordinates used
 // to place the window are screen pixels. Drawing uses WPF logical units.
-public sealed partial class Fireworks : Window
+public sealed partial class Fireworks
 {
     [StructLayout(LayoutKind.Sequential)]
     struct RectI { public int Left, Top, Right, Bottom; }
@@ -19,12 +19,11 @@ public sealed partial class Fireworks : Window
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out RectI bounds);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref RectI point);
-    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
-    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int command);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after,
         int x, int y, int width, int height, int flags);
 
-    const int ExStyle = -20, Transparent = 0x20, ToolWindow = 0x80, NoActivate = 0x08000000;
+    const int Transparent = 0x20, ToolWindow = 0x80, NoActivate = 0x08000000;
     const int KeepZOrder = 0x0004, KeepFocus = 0x0010;
     readonly IntPtr owner;
     readonly Stopwatch clock = new Stopwatch();
@@ -32,7 +31,10 @@ public sealed partial class Fireworks : Window
     readonly double duration;
     readonly Random random = new Random();
     readonly List<Burst> bursts = new List<Burst>();
+    readonly DrawingVisual visual = new DrawingVisual();
+    readonly DispatcherFrame frame = new DispatcherFrame();
     IntPtr handle;
+    double ActualWidth, ActualHeight;
     RectI last;
 
     [STAThread]
@@ -61,13 +63,7 @@ public sealed partial class Fireworks : Window
         }
         if (target == IntPtr.Zero) return "No visible Orca window.";
         var window = new Fireworks(target, effect);
-        var frame = new DispatcherFrame();
-        window.Closed += delegate { frame.Continue = false; };
-        window.Show();
-        window.clock.Start();
-        CompositionTarget.Rendering += window.Tick;
-        try { Dispatcher.PushFrame(frame); }
-        finally { CompositionTarget.Rendering -= window.Tick; }
+        window.Run();
         return String.Format("Fireworks finished ({0}x{1}, {2}).", window.last.Right,
             window.last.Bottom, effect);
     }
@@ -75,29 +71,41 @@ public sealed partial class Fireworks : Window
     Fireworks(IntPtr target, string mode)
     {
         owner = target;
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        ShowActivated = false;
-        ShowInTaskbar = false;
-        Focusable = false;
-        IsHitTestVisible = false;
-        Width = Height = 1;
-        new WindowInteropHelper(this).Owner = owner;
-
         effect = mode;
         duration = mode == "santa" || mode == "festival" ? 5.8 : mode == "gentle" ? 2.2 : 4.8;
         if (mode == "fireworks" || mode == "festival" || mode == "gentle") PrepareBursts();
         if (mode == "confetti" || mode == "meteors") PrepareParticles();
     }
 
-    protected override void OnSourceInitialized(EventArgs args)
+    void Run()
     {
-        base.OnSourceInitialized(args);
-        handle = new WindowInteropHelper(this).Handle;
-        SetWindowLong(handle, ExStyle, GetWindowLong(handle, ExStyle) | Transparent | ToolWindow | NoActivate);
-        FollowOwner();
+        const int Popup = unchecked((int)0x80000000);
+        const int ShowWithoutActivation = 4;
+        var options = new HwndSourceParameters("Task Fireworks", 1, 1) {
+            ParentWindow = owner,
+            WindowStyle = Popup,
+            ExtendedWindowStyle = Transparent | ToolWindow | NoActivate,
+            UsesPerPixelOpacity = true
+        };
+        using (var source = new HwndSource(options))
+        {
+            handle = source.Handle;
+            // Use a single software surface for the short-lived transparent overlay.
+            source.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
+            source.RootVisual = visual;
+            source.Disposed += delegate { frame.Continue = false; };
+            if (!FollowOwner()) return;
+            ShowWindow(handle, ShowWithoutActivation);
+            clock.Start();
+            // Use one dispatcher timer. Draw from elapsed time, so a busy
+            // renderer skips missed frames instead of queuing them.
+            var timer = new DispatcherTimer(DispatcherPriority.Render);
+            timer.Interval = TimeSpan.FromMilliseconds(15);
+            timer.Tick += Tick;
+            timer.Start();
+            try { Dispatcher.PushFrame(frame); }
+            finally { timer.Stop(); }
+        }
     }
 
     bool FollowOwner()
@@ -109,6 +117,9 @@ public sealed partial class Fireworks : Window
             bounds.Right == last.Right && bounds.Bottom == last.Bottom) return true;
         if (!SetWindowPos(handle, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom,
             KeepFocus | KeepZOrder)) return false;
+        var transform = PresentationSource.FromVisual(visual).CompositionTarget.TransformFromDevice;
+        ActualWidth = bounds.Right * transform.M11;
+        ActualHeight = bounds.Bottom * transform.M22;
         last = bounds;
         return true;
     }
@@ -117,13 +128,13 @@ public sealed partial class Fireworks : Window
     {
         if (clock.Elapsed.TotalSeconds > duration || !FollowOwner())
         {
-            Close();
+            frame.Continue = false;
             return;
         }
-        InvalidateVisual();
+        using (DrawingContext dc = visual.RenderOpen()) Draw(dc);
     }
 
-    protected override void OnRender(DrawingContext dc)
+    void Draw(DrawingContext dc)
     {
         double time = clock.Elapsed.TotalSeconds;
         if (effect == "meteors" || effect == "confetti") DrawParticles(dc, time);

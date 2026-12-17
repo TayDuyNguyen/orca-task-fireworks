@@ -30,12 +30,51 @@ public sealed partial class Fireworks
     static readonly Pen comet = Stroke(Brushes.LightGoldenrodYellow, 2);
     static readonly Pen glint = Stroke(Brushes.White, 1.4);
 
-    static void Star(DrawingContext dc, Point p, double radius, Brush halo)
+    // Per-spark PushOpacity would composite hundreds of intermediate layers.
+    // Reuse a small set of frozen brushes and pens for the whole animation.
+    const int Opaque = 20;
+    static readonly Dictionary<Brush, Brush[]> fades = new Dictionary<Brush, Brush[]>();
+    static readonly Dictionary<Pen, Pen[]> strokes = new Dictionary<Pen, Pen[]>();
+
+    static Brush Fade(Brush source, int level)
     {
-        dc.DrawEllipse(halo, null, p, radius * 1.3, radius * 1.3);
-        dc.DrawLine(glint, new Point(p.X - radius, p.Y), new Point(p.X + radius, p.Y));
-        dc.DrawLine(glint, new Point(p.X, p.Y - radius), new Point(p.X, p.Y + radius));
-        dc.DrawEllipse(Brushes.White, null, p, radius * .3, radius * .3);
+        if (level == Opaque) return source;
+        Brush[] shades;
+        if (!fades.TryGetValue(source, out shades))
+        {
+            shades = new Brush[Opaque];
+            fades.Add(source, shades);
+        }
+        if (shades[level] == null)
+        {
+            var brush = source.Clone();
+            brush.Opacity = (double)level / Opaque;
+            brush.Freeze();
+            shades[level] = brush;
+        }
+        return shades[level];
+    }
+
+    static Pen Fade(Pen source, int level)
+    {
+        if (level == Opaque) return source;
+        Pen[] shades;
+        if (!strokes.TryGetValue(source, out shades))
+        {
+            shades = new Pen[Opaque];
+            strokes.Add(source, shades);
+        }
+        if (shades[level] == null)
+            shades[level] = Stroke(Fade(source.Brush, level), source.Thickness);
+        return shades[level];
+    }
+
+    static void Star(DrawingContext dc, Point p, double radius, Brush halo, int level = Opaque)
+    {
+        dc.DrawEllipse(Fade(halo, level), null, p, radius * 1.3, radius * 1.3);
+        dc.DrawLine(Fade(glint, level), new Point(p.X - radius, p.Y), new Point(p.X + radius, p.Y));
+        dc.DrawLine(Fade(glint, level), new Point(p.X, p.Y - radius), new Point(p.X, p.Y + radius));
+        dc.DrawEllipse(Fade(Brushes.White, level), null, p, radius * .3, radius * .3);
     }
 
     struct Spark
@@ -130,10 +169,9 @@ public sealed partial class Fireworks
             Point end = center + new Vector(0, fall * emberTime * emberTime);
             if (t < .33 && !gentle)
             {
-                dc.PushOpacity(.72 * (1 - t / .33));
-                dc.DrawEllipse(burst.Halo, null, center, size * .57, size * .57);
-                Star(dc, center, 16, goldGlow);
-                dc.Pop();
+                int flash = (int)Math.Round(.72 * (1 - t / .33) * Opaque);
+                dc.DrawEllipse(Fade(burst.Halo, flash), null, center, size * .57, size * .57);
+                Star(dc, center, 16, goldGlow, flash);
             }
             for (int i = 0; i < burst.Sparks.Length; i++)
             {
@@ -141,19 +179,19 @@ public sealed partial class Fireworks
                 if (t >= spark.Life) continue;
                 double alpha = Math.Min(1, (spark.Life - t) * 2.2);
                 if (gentle) alpha *= Math.Min(.85, t * 5);
+                int level = (int)Math.Round(alpha * Opaque);
+                if (level == 0) continue;
                 Point tip = head + spark.Velocity * travel;
-                dc.PushOpacity(alpha);
                 Point mid = tail + spark.Velocity * trail;
-                if (!gentle) dc.DrawLine(spark.Trail, end + spark.Velocity * ember, mid);
-                dc.DrawLine(spark.Line, mid, tip);
+                if (!gentle) dc.DrawLine(Fade(spark.Trail, level), end + spark.Velocity * ember, mid);
+                dc.DrawLine(Fade(spark.Line, level), mid, tip);
                 if (i % 7 == 0 && !gentle)
-                    Star(dc, tip, 3.8 + Math.Sin(i + t * 14) * 1.7, burst.Halo);
+                    Star(dc, tip, 3.8 + Math.Sin(i + t * 14) * 1.7, burst.Halo, level);
                 else
                 {
-                    dc.DrawEllipse(burst.Halo, null, tip, 5, 5);
-                    dc.DrawEllipse(Brushes.LightYellow, null, tip, 1.15, 1.15);
+                    dc.DrawEllipse(Fade(burst.Halo, level), null, tip, 5, 5);
+                    dc.DrawEllipse(Fade(Brushes.LightYellow, level), null, tip, 1.15, 1.15);
                 }
-                dc.Pop();
             }
         }
     }

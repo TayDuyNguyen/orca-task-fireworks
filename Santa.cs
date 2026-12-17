@@ -146,9 +146,8 @@ public sealed partial class Fireworks
         {
             double age = (i / 35.0 + time * .9) % 1;
             double height = 153 + Math.Sin(i * 47) * (15 + 55 * age);
-            dc.PushOpacity(1 - age);
-            Star(dc, new Point(52 - age * 300, height), 2 + i % 5, goldGlow);
-            dc.Pop();
+            int level = (int)Math.Round((1 - age) * Opaque);
+            Star(dc, new Point(52 - age * 300, height), 2 + i % 5, goldGlow, level);
         }
         dc.PushTransform(new TranslateTransform(0, Math.Cos(2 * cycle) * 5));
         Reindeer(dc, cycle);

@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "task-fireworks",
   "name": "Task Fireworks",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Hiệu ứng chúc mừng trên cửa sổ Orca khi agent hoàn tất công việc trên Windows.",
   "homepage": "https://github.com/TayDuyNguyen/orca-task-fireworks",
   "cover": {
