@@ -1,0 +1,69 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "task-fireworks",
+  "name": "Task Fireworks",
+  "version": "0.2.0",
+  "description": "Hiệu ứng chúc mừng trên cửa sổ Orca khi agent hoàn tất công việc trên Windows.",
+  "homepage": "https://github.com/TayDuyNguyen/orca-task-fireworks",
+  "cover": {
+    "path": "images/festival.png",
+    "alt": "Ông già Noel cưỡi tuần lộc mũi đỏ bay giữa các chùm pháo hoa nhiều màu."
+  },
+  "screenshots": [
+    {
+      "path": "images/fireworks.png",
+      "alt": "Các chùm pháo hoa nổ thành vòng tròn và rủ xuống thành những vệt sáng.",
+      "caption": "Đại tiệc pháo hoa"
+    },
+    {
+      "path": "images/santa.png",
+      "alt": "Ông già Noel cưỡi tuần lộc chạy từ trái sang phải, để lại vệt sao vàng.",
+      "caption": "Ông già Noel cưỡi tuần lộc"
+    },
+    {
+      "path": "images/confetti.png",
+      "alt": "Những mảnh pháo giấy nhiều màu xoay và rơi từ trên xuống.",
+      "caption": "Mưa pháo giấy"
+    },
+    {
+      "path": "images/meteors.png",
+      "alt": "Những ngôi sao kéo theo vệt sáng chéo từ phía trên bên phải.",
+      "caption": "Mưa sao băng"
+    },
+    {
+      "path": "images/gentle.png",
+      "alt": "Năm chùm pháo hoa nhỏ tỏa sáng nhẹ trên nền tối.",
+      "caption": "Pháo hoa nhẹ"
+    }
+  ],
+  "engines": { "orca": ">=1.4.312" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "capabilities": [{ "kind": "agent:read" }, { "kind": "settings:own" }],
+  "contributes": {
+    "events": [{ "on": "agent.status.changed" }],
+    "commands": [{ "id": "preview", "title": "Task Fireworks · Xem thử hiệu ứng" }],
+    "keybindings": [{ "command": "preview", "key": "Mod+D" }],
+    "settings": [
+      {
+        "key": "effect",
+        "title": "Hiệu ứng khi hoàn thành",
+        "type": "string",
+        "default": "festival",
+        "enum": ["festival", "fireworks", "santa", "confetti", "meteors", "gentle", "random"],
+        "enumLabels": ["Pháo hoa và ông già Noel", "Đại tiệc pháo hoa", "Ông già Noel cưỡi tuần lộc", "Mưa pháo giấy", "Mưa sao băng", "Pháo hoa nhẹ", "Ngẫu nhiên"],
+        "description": "Nhấn Ctrl+D hoặc bấm tên lửa trên thanh trạng thái để xem thử."
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "fireworks",
+        "icon": "rocket",
+        "tooltip": "Xem thử hiệu ứng (Ctrl+D)",
+        "command": "preview"
+      }
+    ]
+  }
+}
