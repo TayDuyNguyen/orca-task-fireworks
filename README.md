@@ -1,37 +1,41 @@
 # Task Fireworks
 
-Khi agent chuyển sang trạng thái `done`, Task Fireworks phát hiệu ứng trên cửa sổ **Orca Desktop cho Windows**. Bạn vẫn có thể gõ và bấm chuột trong lúc hiệu ứng chạy.
+When an agent switches to the `done` state, Task Fireworks plays an effect over the **Orca Desktop for Windows** window. You can keep typing and clicking while the effect runs.
 
-![Ông già Noel cưỡi tuần lộc băng qua 19 chùm pháo hoa nhiều màu](images/preview.webp)
+![Santa on a reindeer crossing 19 colorful fireworks](images/preview.webp)
 
-*Hiệu ứng mặc định kéo dài 5,8 giây. Các ảnh minh họa dùng nền tối để bạn dễ xem màu sắc. Trong Orca, nền hiệu ứng trong suốt.*
+*The default effect lasts 5.8 seconds. The preview images use a dark background so the colors are easy to see. Inside Orca the effect background is transparent.*
 
-## Cài đặt
+## Install
 
-Dùng Orca Desktop 1.4.312 trở lên trên Windows 64-bit có .NET Framework 4.x và WPF. Mở PowerShell và chạy lệnh sau.
+Requires Orca Desktop 1.4.312 or later on 64-bit Windows with .NET Framework 4.x and WPF. Open PowerShell and run:
 
 ```powershell
 orca plugin install TayDuyNguyen/orca-task-fireworks
 ```
 
-Orca sẽ liệt kê quyền truy cập và in lệnh xác nhận. Nếu đồng ý, chạy lại lệnh có `--approve` do Orca cung cấp.
+Orca lists the permissions and prints a confirmation command. If you agree, run it again with the `--approve` flag Orca provides.
 
-## Chọn và xem thử hiệu ứng
+## Choose and preview an effect
 
-1. Mở **Settings → Plugins → Task Fireworks → Hiệu ứng khi hoàn thành**.
-2. Chọn hiệu ứng bạn thích hoặc **Ngẫu nhiên** để plugin chọn một trong sáu hiệu ứng mỗi lần chạy.
-3. Nhấn **Ctrl+D** trong Orca hoặc bấm biểu tượng tên lửa trên thanh trạng thái để xem thử ngay.
+1. Open **Settings → Plugins → Task Fireworks → Completion effect**.
+2. Pick an effect, or **Random** to let the plugin choose one of six effects each time.
+3. Press **Ctrl+D** in Orca to preview it right away.
 
-| Pháo hoa và ông già Noel | Đại tiệc pháo hoa |
+### Reopen completed chats
+
+Hover over the **🚀 in the status bar** (or click it) to list chats currently in the `done` state, newest first. Each row shows the chat name, workspace and time. For chats that finished before the plugin saw the event, the plugin uses Orca's update time. Click a row to switch to that workspace and tab. Once the right tab is open, that completion is marked as read and removed from the list. If the chat finishes a new turn, the notification appears again. The number next to 🚀 shows how many notifications are unread. Drag a row to the right to dismiss it, or click **Clear all** to dismiss every row shown. Click outside the list or press **Esc** to close it.
+
+| Fireworks and Santa | Fireworks festival |
 | --- | --- |
-| ![Ông già Noel giữa màn pháo hoa](images/festival.png) | ![Pháo hoa nhiều tầng](images/fireworks.png) |
-| **Ông già Noel cưỡi tuần lộc** | **Mưa pháo giấy** |
-| ![Tuần lộc chạy ngang với vệt sao vàng](images/santa.png) | ![Pháo giấy nhiều màu rơi xuống](images/confetti.png) |
-| **Mưa sao băng** | **Pháo hoa nhẹ** |
-| ![Sao băng kéo đuôi sáng](images/meteors.png) | ![Năm chùm pháo hoa nhỏ](images/gentle.png) |
+| ![Santa among fireworks](images/festival.png) | ![Layered fireworks](images/fireworks.png) |
+| **Santa on a reindeer** | **Confetti rain** |
+| ![Reindeer running across with a golden star trail](images/santa.png) | ![Colorful confetti falling](images/confetti.png) |
+| **Meteor shower** | **Gentle fireworks** |
+| ![Meteors with bright tails](images/meteors.png) | ![Five small fireworks](images/gentle.png) |
 
-## Cách hoạt động
+## How it works
 
-Plugin dùng quyền `agent:read` để nhận sự kiện `agent.status.changed` và `settings:own` để đọc lựa chọn của bạn. Nếu Orca cung cấp kết quả của agent chính, plugin chỉ phát hiệu ứng khi kết quả là `success`. Các lần báo hoàn tất trùng lặp trong cùng một lượt được bỏ qua.
+The plugin uses the `agent:read` permission to receive `agent.status.changed` events and `settings:own` to read your choice. If Orca provides the main agent's outcome, the effect plays only when it is `success`. Duplicate completion reports within the same turn are ignored.
 
-Khi bật plugin, worker Node.js dùng trình biên dịch C# của .NET Framework trên máy để tạo chương trình vẽ WPF trong thư mục tạm. Chương trình này chạy khi có hiệu ứng, bám theo cửa sổ Orca và tự thoát sau vài giây. Nếu Orca đang thu nhỏ, hiệu ứng sẽ được bỏ qua.
+When enabled, the Node.js worker uses the .NET Framework C# compiler on your machine to build a WPF drawing program in a temporary folder. That program runs when an effect plays, follows the Orca window and exits after a few seconds. If Orca is minimized, the effect is skipped.

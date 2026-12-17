@@ -40,6 +40,11 @@ public sealed partial class Fireworks
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--hover")
+        {
+            Hover.Watch(int.Parse(args[1]), int.Parse(args[2]));
+            return;
+        }
         try { Console.WriteLine(Play(args.Length == 0 ? "festival" : args[0])); }
         catch (Exception error)
         {

@@ -2,6 +2,27 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { completionFilter, selectEffect } from './worker.mjs'
+import { chatRows } from './chats.mjs'
+
+test('completed chat picker uses session identity and sorts across workspaces', () => {
+  const chat = { kind: 'chat', state: 'done', worktreeId: 'w', title: 'Review' }
+  const rows = chatRows([
+    { ...chat, orcaSessionId: 'a', updatedAt: 20, workspace: 'A' },
+    { ...chat, orcaSessionId: 'b', updatedAt: 10, paneKey: 'p', workspace: 'B' },
+    { ...chat, orcaSessionId: 'c', state: 'working' },
+    { ...chat, orcaSessionId: 'd', kind: 'terminal' }
+  ], new Map([['p', 30]]))
+  assert.deepEqual(rows.map(row => [row.id, row.workspace, row.time]), [['b', 'B', 30], ['a', 'A', 20]])
+})
+
+test('read completions stay hidden after restart and a later turn returns', () => {
+  const chat = { kind: 'chat', state: 'done', worktreeId: 'w', orcaSessionId: 'a', paneKey: 'p', updatedAt: 10 }
+  const read = { a: 20 }
+  assert.equal(chatRows([chat], new Map(), read).length, 0)
+  assert.equal(chatRows([chat], new Map([['p', 20]]), read).length, 0)
+  assert.equal(chatRows([chat], new Map([['p', 30]]), read).length, 1)
+  assert.equal(chatRows([{ ...chat, updatedAt: 40 }], new Map(), read).length, 1)
+})
 
 test('the picker and the renderer agree on effect names and the default', () => {
   const manifest = JSON.parse(readFileSync(new URL('orca-plugin.json', import.meta.url), 'utf8'))

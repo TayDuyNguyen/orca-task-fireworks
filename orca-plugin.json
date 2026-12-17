@@ -3,66 +3,69 @@
   "manifestVersion": 2,
   "id": "task-fireworks",
   "name": "Task Fireworks",
-  "version": "0.2.1",
-  "description": "Hiệu ứng chúc mừng trên cửa sổ Orca khi agent hoàn tất công việc trên Windows.",
+  "version": "0.3.1",
+  "description": "Celebration effects over the Orca window when an agent finishes work on Windows.",
   "homepage": "https://github.com/TayDuyNguyen/orca-task-fireworks",
   "cover": {
     "path": "images/festival.png",
-    "alt": "Ông già Noel cưỡi tuần lộc mũi đỏ bay giữa các chùm pháo hoa nhiều màu."
+    "alt": "Santa riding a red-nosed reindeer through colorful fireworks."
   },
   "screenshots": [
     {
       "path": "images/fireworks.png",
-      "alt": "Các chùm pháo hoa nổ thành vòng tròn và rủ xuống thành những vệt sáng.",
-      "caption": "Đại tiệc pháo hoa"
+      "alt": "Fireworks bursting into circles and falling as glowing trails.",
+      "caption": "Fireworks festival"
     },
     {
       "path": "images/santa.png",
-      "alt": "Ông già Noel cưỡi tuần lộc chạy từ trái sang phải, để lại vệt sao vàng.",
-      "caption": "Ông già Noel cưỡi tuần lộc"
+      "alt": "Santa riding a reindeer from left to right, leaving a trail of golden stars.",
+      "caption": "Santa on a reindeer"
     },
     {
       "path": "images/confetti.png",
-      "alt": "Những mảnh pháo giấy nhiều màu xoay và rơi từ trên xuống.",
-      "caption": "Mưa pháo giấy"
+      "alt": "Colorful confetti spinning and falling from above.",
+      "caption": "Confetti rain"
     },
     {
       "path": "images/meteors.png",
-      "alt": "Những ngôi sao kéo theo vệt sáng chéo từ phía trên bên phải.",
-      "caption": "Mưa sao băng"
+      "alt": "Stars with diagonal light trails from the upper right.",
+      "caption": "Meteor shower"
     },
     {
       "path": "images/gentle.png",
-      "alt": "Năm chùm pháo hoa nhỏ tỏa sáng nhẹ trên nền tối.",
-      "caption": "Pháo hoa nhẹ"
+      "alt": "Five small fireworks glowing softly on a dark background.",
+      "caption": "Gentle fireworks"
     }
   ],
   "engines": { "orca": ">=1.4.312" },
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "worker.mjs",
-  "capabilities": [{ "kind": "agent:read" }, { "kind": "settings:own" }],
+  "capabilities": [{ "kind": "agent:read" }, { "kind": "settings:own" }, { "kind": "workspace:read" }, { "kind": "workspace:write" }, { "kind": "storage:own" }],
   "contributes": {
     "events": [{ "on": "agent.status.changed" }],
-    "commands": [{ "id": "preview", "title": "Task Fireworks · Xem thử hiệu ứng" }],
+    "commands": [
+      { "id": "preview", "title": "Task Fireworks · Preview effect" },
+      { "id": "completed", "title": "Task Fireworks · Completed chats" }
+    ],
     "keybindings": [{ "command": "preview", "key": "Mod+D" }],
     "settings": [
       {
         "key": "effect",
-        "title": "Hiệu ứng khi hoàn thành",
+        "title": "Completion effect",
         "type": "string",
         "default": "festival",
         "enum": ["festival", "fireworks", "santa", "confetti", "meteors", "gentle", "random"],
-        "enumLabels": ["Pháo hoa và ông già Noel", "Đại tiệc pháo hoa", "Ông già Noel cưỡi tuần lộc", "Mưa pháo giấy", "Mưa sao băng", "Pháo hoa nhẹ", "Ngẫu nhiên"],
-        "description": "Nhấn Ctrl+D hoặc bấm tên lửa trên thanh trạng thái để xem thử."
+        "enumLabels": ["Fireworks and Santa", "Fireworks festival", "Santa on a reindeer", "Confetti rain", "Meteor shower", "Gentle fireworks", "Random"],
+        "description": "Press Ctrl+D to preview the effect."
       }
     ],
     "statusBarItems": [
       {
         "id": "fireworks",
         "icon": "rocket",
-        "tooltip": "Xem thử hiệu ứng (Ctrl+D)",
-        "command": "preview"
+        "tooltip": "Completed chats",
+        "command": "completed"
       }
     ]
   }
