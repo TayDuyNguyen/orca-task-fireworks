@@ -3,7 +3,8 @@
   "manifestVersion": 2,
   "id": "task-fireworks",
   "name": "Task Fireworks",
-  "version": "0.3.1",
+  "version": "0.3.2",
+  "license": "MIT",
   "description": "Celebration effects over the Orca window when an agent finishes work on Windows.",
   "homepage": "https://github.com/TayDuyNguyen/orca-task-fireworks",
   "cover": {

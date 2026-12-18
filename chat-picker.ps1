@@ -1,7 +1,7 @@
 param([ValidateSet('pick','focus','notice')][string]$Action)
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
-$data = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
+if ($Action -ne 'pick') { $data = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd()) }
 
 if ($Action -eq 'focus') {
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -32,6 +32,13 @@ if ($Action -eq 'notice') {
     return
 }
 
+# Persistent host: assemblies load once, then each stdin line is a request.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+[void][Windows.Markup.XamlReader]
+while (($request = [Console]::In.ReadLine()) -ne $null) {
+if (!$request.Trim()) { continue }
+$warm = $request -eq 'warm'
+$data = if ($warm) { @() } else { ConvertFrom-Json -InputObject $request }
 $window = [Windows.Window]::new()
 $window.Title = 'Completed chats'
 $window.WindowStyle = 'None'
@@ -43,6 +50,7 @@ $window.AllowsTransparency = $true
 $window.Background = 'Transparent'
 $window.Foreground = '#F6F4FF'
 $window.Topmost = $true
+if ($warm) { $window.WindowStartupLocation = 'Manual'; $window.Left = -20000; $window.Top = -20000 }
 $layout = [Windows.Controls.StackPanel]::new()
 $layout.Margin = '16'
 $shell = [Windows.Controls.Border]::new()
@@ -175,6 +183,7 @@ $window.Add_PreviewKeyDown({
     if ($keyEvent.Key -eq 'Return') { & $choose }
 })
 $window.Add_ContentRendered({
+    if ($warm) { $window.Close(); return }
     $cursor = [Windows.Forms.Cursor]::Position
     $bounds = [Windows.Forms.Screen]::FromPoint($cursor).WorkingArea
     $matrix = [Windows.PresentationSource]::FromVisual($window).CompositionTarget.TransformFromDevice
@@ -190,4 +199,5 @@ $window.AddHandler([Windows.Input.Mouse]::PreviewMouseDownOutsideCapturedElement
 $window.Add_Closed({ if ([Windows.Input.Mouse]::Captured -eq $window) { [void][Windows.Input.Mouse]::Capture($null) } })
 $window.Add_Deactivated({ if ($window.IsVisible) { $window.Close() } })
 [void]$window.ShowDialog()
-[Console]::WriteLine((ConvertTo-Json -Compress -InputObject @{id=$window.Tag}))
+if (!$warm) { [Console]::WriteLine('result ' + (ConvertTo-Json -Compress -InputObject @{id=$window.Tag})) }
+}

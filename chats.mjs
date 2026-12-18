@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +11,42 @@ const bundled = join(dirname(process.execPath), 'resources', 'bin', 'orca.exe')
 const cli = process.env.ORCA_CLI_COMMAND || (existsSync(bundled) ? bundled : 'orca.exe')
 const powershell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 let picker
+let host // persistent picker process, started early so opening is instant
+let pending // { resolve, onDismiss } for the request currently on screen
+
+function ensureHost() {
+  if (host) return host
+  const cwd = fileURLToPath(new URL('.', import.meta.url))
+  const script = "& ([ScriptBlock]::Create((Get-Content -LiteralPath './chat-picker.ps1' -Encoding UTF8 -Raw))) pick"
+  const child = spawn(powershell, ['-NoProfile', '-STA', '-Command', script], { cwd, windowsHide: true })
+  host = child
+  child.stdin.on('error', () => {})
+  child.stdin.write('warm\n') // render once offscreen so the first real open is instant
+  child.stderr.on('data', () => {})
+  createInterface({ input: child.stdout }).on('line', line => {
+    if (line.startsWith('dismiss ')) pending?.onDismiss?.(JSON.parse(line.slice(8)))
+    else if (line.startsWith('result ')) { const p = pending; pending = undefined; p?.resolve(line.slice(7)) }
+  })
+  child.on('exit', () => {
+    if (host === child) host = undefined
+    const p = pending; pending = undefined; p?.resolve('')
+  })
+  return child
+}
+
+async function pick(rows, onDismiss) {
+  const child = ensureHost()
+  let writes = Promise.resolve()
+  const answer = await new Promise(resolve => {
+    pending = { resolve, onDismiss: ids => {
+      writes = writes.then(() => onDismiss(ids))
+      writes.catch(() => {})
+    } }
+    child.stdin.write(JSON.stringify(rows) + '\n', 'utf8')
+  })
+  await writes
+  return answer
+}
 let closing = false
 let badgeTimer
 
@@ -57,6 +93,7 @@ async function dialog(action, data, onDismiss) {
 
 export function completedChats(orca) {
   closing = false
+  ensureHost()
   const times = new Map()
   let open = false
   const key = 'read-completions-v1'
@@ -94,7 +131,7 @@ export function completedChats(orca) {
       }
       const { rows, read } = snapshot
       if (closing) return
-      const answer = await dialog('pick', rows, async ids => {
+      const answer = await pick(rows, async ids => {
         for (const row of rows) if (ids.includes(row.id)) read[row.id] = row.time
         await orca.host.call('storage.set', { key, value: read })
         refresh()
@@ -149,4 +186,6 @@ export function closePicker() {
   clearTimeout(badgeTimer)
   closing = true
   picker?.kill()
+  host?.kill()
+  host = undefined
 }
