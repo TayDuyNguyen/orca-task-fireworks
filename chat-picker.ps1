@@ -48,31 +48,37 @@ $window.SizeToContent = 'Height'
 $window.Width = 390
 $window.AllowsTransparency = $true
 $window.Background = 'Transparent'
-$window.Foreground = '#F6F4FF'
+$light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).AppsUseLightTheme -eq 1
+$palette = if ($light) {
+    @{ shell='#F7F7F8'; border='#DADDE2'; text='#20232A'; muted='#626873'; card='#FFFFFF'; hover='#F0F2F5'; selected='#E8EFFA'; accent='#4A75B5'; button='#ECEFF3'; thumb='#ADB3BD' }
+} else {
+    @{ shell='#1B1D23'; border='#373B45'; text='#F1F2F4'; muted='#A4AAB5'; card='#24272F'; hover='#2D313B'; selected='#303B4C'; accent='#87A9D8'; button='#30343E'; thumb='#606774' }
+}
+$window.Foreground = $palette.text
 $window.Topmost = $true
 if ($warm) { $window.WindowStartupLocation = 'Manual'; $window.Left = -20000; $window.Top = -20000 }
 $layout = [Windows.Controls.StackPanel]::new()
-$layout.Margin = '16'
+$layout.Margin = '12'
 $shell = [Windows.Controls.Border]::new()
-$shell.Background = '#211F2D'
-$shell.BorderBrush = '#50495F'
+$shell.Background = $palette.shell
+$shell.BorderBrush = $palette.border
 $shell.BorderThickness = '1'
-$shell.CornerRadius = '12'
+$shell.CornerRadius = '10'
 $bar = [Windows.Controls.DockPanel]::new()
 $clear = [Windows.Controls.Button]::new()
 $clear.Content = 'Clear all'
-$clear.Template = [Windows.Markup.XamlReader]::Parse(@'
+$clear.Template = [Windows.Markup.XamlReader]::Parse(@"
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
-  <Border x:Name="box" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#353044" CornerRadius="6" Padding="{TemplateBinding Padding}">
+  <Border x:Name="box" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="$($palette.button)" CornerRadius="6" Padding="{TemplateBinding Padding}">
     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
   </Border>
   <ControlTemplate.Triggers>
-    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#4A4262"/></Trigger>
-    <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Background" Value="#5B5078"/></Trigger>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="$($palette.hover)"/></Trigger>
+    <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Background" Value="$($palette.selected)"/></Trigger>
   </ControlTemplate.Triggers>
 </ControlTemplate>
-'@)
-$clear.Foreground = '#E5D9FF'
+"@)
+$clear.Foreground = $palette.text
 $clear.BorderThickness = 0
 $clear.Padding = '9,4'
 $clear.Cursor = 'Hand'
@@ -83,36 +89,75 @@ $heading = [Windows.Controls.TextBlock]::new()
 $heading.Text = 'Completed chats'
 $heading.FontSize = 16
 $heading.FontWeight = 'SemiBold'
-$heading.Margin = '4,2,4,10'
+$heading.Margin = '4,2,4,12'
 [void]$bar.Children.Add($heading)
 [void]$layout.Children.Add($bar)
 $list = [Windows.Controls.ListBox]::new()
 $list.MaxHeight = 420
 $list.Background = 'Transparent'
 $list.BorderThickness = 0
-$list.Foreground = '#F6F4FF'
+$list.Foreground = $palette.text
 [Windows.Controls.ScrollViewer]::SetHorizontalScrollBarVisibility($list,'Disabled')
+[Windows.Controls.ScrollViewer]::SetVerticalScrollBarVisibility($list,'Auto')
+$scrollStyle = [Windows.Markup.XamlReader]::Parse(@"
+<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="{x:Type ScrollBar}">
+  <Setter Property="Width" Value="8"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="Template">
+    <Setter.Value>
+      <ControlTemplate TargetType="{x:Type ScrollBar}">
+        <Grid Background="Transparent" Margin="1,2">
+          <Track x:Name="PART_Track" IsDirectionReversed="True">
+            <Track.Thumb>
+              <Thumb>
+                <Thumb.Template>
+                  <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="thumb" Background="$($palette.thumb)" CornerRadius="3" Margin="1,0" Opacity="0.7"/>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="thumb" Property="Opacity" Value="1"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>
+"@)
+$list.Resources.Add([Windows.Controls.Primitives.ScrollBar], $scrollStyle)
+$itemTemplate = [Windows.Markup.XamlReader]::Parse(@"
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ListBoxItem">
+  <Border x:Name="card" Background="$($palette.card)" BorderBrush="$($palette.border)" BorderThickness="1" CornerRadius="7" Padding="11,8">
+    <ContentPresenter HorizontalAlignment="Stretch"/>
+  </Border>
+  <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="card" Property="Background" Value="$($palette.hover)"/></Trigger>
+    <Trigger Property="IsSelected" Value="True"><Setter TargetName="card" Property="Background" Value="$($palette.selected)"/><Setter TargetName="card" Property="BorderBrush" Value="$($palette.accent)"/></Trigger>
+  </ControlTemplate.Triggers>
+</ControlTemplate>
+"@)
 foreach ($chat in $data) {
     $item = [Windows.Controls.ListBoxItem]::new()
     $item.Tag = $chat.id
-    $item.Padding = '12,8'
-    $item.Margin = '0,2'
-    $item.BorderBrush = '#B89CFF'
-    $item.BorderThickness = '2,0,0,0'
-    $item.Background = '#2B2838'
+    $item.Margin = '0,0,4,6'
+    $item.Template = $itemTemplate
     $item.Cursor = 'Hand'
     $item.ToolTip = 'Drag right to dismiss'
     $item.HorizontalContentAlignment = 'Stretch'
     $row = [Windows.Controls.StackPanel]::new()
     $title = [Windows.Controls.TextBlock]::new()
     $title.Text = $chat.title
+    $title.Foreground = $palette.text
     $title.TextTrimming = 'CharacterEllipsis'
     $title.ToolTip = $chat.title
     $detail = [Windows.Controls.TextBlock]::new()
     $date = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$chat.time).LocalDateTime
     $detail.Text = "$($chat.workspace)   ·   $($date.ToString('dd/MM HH:mm'))"
     $detail.FontSize = 11
-    $detail.Foreground = '#B7ADCA'
+    $detail.Foreground = $palette.muted
     $detail.Margin = '0,3,0,0'
     [void]$row.Children.Add($title)
     [void]$row.Children.Add($detail)
